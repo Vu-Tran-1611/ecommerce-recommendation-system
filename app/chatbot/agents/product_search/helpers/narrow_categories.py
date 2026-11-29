@@ -21,11 +21,6 @@ def mentioned_subcategories(request: str, catalog: dict) -> list[dict]:
     ]
 
 
-# Print one line per narrowing decision so it can be traced in the logs
-def log_narrowing(request: str, agent_categories: list[str], outcome: str) -> None:
-    print(f'narrowing: request="{request}" agent={agent_categories} -> {outcome}')
-
-
 # Keep the agent's narrowing only for a whole category; if a subcategory was named, search it directly
 def check_narrowing(request: str, result: ProductSearchResult) -> ProductSearchResult:
     # Nothing to check when the agent searched
@@ -34,21 +29,16 @@ def check_narrowing(request: str, result: ProductSearchResult) -> ProductSearchR
 
     catalog = get_catalog_filters()
     if not catalog:
-        log_narrowing(request, result.narrow_categories, "dropped: catalog unavailable")
         return result.model_copy(update={"narrow_categories": []})
 
     subcategories = mentioned_subcategories(request, catalog)
     if subcategories:
-        names = [sub["name"] for sub in subcategories]
-        log_narrowing(request, result.narrow_categories, f"corrected: search {names}")
         return search_subcategories(subcategories)
 
     categories = [name for name in result.narrow_categories if name in catalog["categories"]]
     if not categories:
-        log_narrowing(request, result.narrow_categories, "dropped: not a catalog category")
         return result.model_copy(update={"narrow_categories": []})
 
-    log_narrowing(request, result.narrow_categories, f"kept: badges for {categories}")
     message = f"Sure! Which kind of {' or '.join(categories)} products are you looking for? Pick one below."
     return ProductSearchResult(message=message, product_ids=[], narrow_categories=categories)
 
