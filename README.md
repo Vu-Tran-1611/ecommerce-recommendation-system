@@ -87,20 +87,23 @@ app/chatbot/
 ├── supervisor/
 │   ├── shopping_supervisor.py      # Routes tasks to sub-agents (SUB_AGENTS registry)
 │   ├── helpers/
-│   │   └── collect_product_ids.py  # Reads product IDs from a supervisor run
-│   └── tools/                      # One delegate tool per sub-agent: build, invoke, return
+│   │   └── collect_product_ids.py  # Reads product IDs and categories to narrow from a supervisor run
+│   └── tools/                      # One delegate tool per sub-agent: run it, format for the supervisor
 │       ├── delegate_to_product_search_agent.py
 │       └── delegate_to_store_policy_agent.py
 └── agents/                         # One folder per agent
     ├── product_search/
     │   ├── product_search_agent.py     # Returns a message + product IDs (structured output)
+    │   ├── run_product_search_agent.py # Invokes the agent, then checks its narrowing
     │   ├── helpers/
     │   │   ├── catalog_filters.py      # Live catalog names from Laravel, cached 10 min
+    │   │   ├── narrow_categories.py    # Checks the agent's category narrowing in code
     │   │   └── search_result.py        # Structured result, or found products if stopped early
     │   └── tools/
     │       └── search_products.py
     └── store_policy/
         ├── store_policy_agent.py
+        ├── run_store_policy_agent.py   # Invokes the agent, returns its answer
         ├── store_policy_ingestion.py   # Loads the policy PDF into Pinecone
         └── tools/
             └── retrieve_store_policies.py
@@ -118,8 +121,9 @@ python -m app.chatbot.agents.store_policy.store_policy_ingestion
 
 1. Create `app/chatbot/agents/<name>/` with a `tools/` folder, one file per tool.
 2. Add `<name>_agent.py` with a cached `build_<name>_agent()`, following the existing agents.
-3. Add `app/chatbot/supervisor/tools/delegate_to_<name>_agent.py`, which invokes the agent and returns its answer.
-4. Register that tool in `SUB_AGENTS` in `shopping_supervisor.py`.
+3. Add `run_<name>_agent.py` with `run_<name>_agent(request)`, which invokes the agent and returns its result. Keep any checks of the agent's output here.
+4. Add `app/chatbot/supervisor/tools/delegate_to_<name>_agent.py`, which calls the run function and formats the result for the supervisor.
+5. Register that tool in `SUB_AGENTS` in `shopping_supervisor.py`.
 
 ---
 

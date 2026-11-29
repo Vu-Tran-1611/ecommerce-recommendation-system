@@ -1,7 +1,6 @@
 from langchain.tools import tool
-from langchain_core.messages import HumanMessage
 
-from app.chatbot.agents.store_policy.store_policy_agent import build_store_policy_agent
+from app.chatbot.agents.store_policy.run_store_policy_agent import run_store_policy_agent
 
 
 @tool
@@ -13,6 +12,4 @@ def delegate_to_store_policy_agent(request: str) -> str:
 
     request -- The user's policy question, rewritten as a clear standalone question.
     """
-    store_policy_agent = build_store_policy_agent()
-    result = store_policy_agent.invoke({"messages": [HumanMessage(content=request)]})
-    return result["messages"][-1].content
+    return run_store_policy_agent(request)
