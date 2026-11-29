@@ -15,10 +15,14 @@ def normalize(text: str) -> str:
 # Return the subcategories the request names, e.g. "hoodies" -> Hoodies & Sweaters
 def mentioned_subcategories(request: str, catalog: dict) -> list[dict]:
     text = normalize(request)
-    return [
-        sub for sub in catalog["subcategories"]
-        if any(part.strip() and normalize(part) in text for part in sub["name"].split("&"))
-    ]
+    matches = []
+    for sub in catalog["subcategories"]:
+        # Check each part of names like "Hoodies & Sweaters" on its own
+        for part in sub["name"].split("&"):
+            if part.strip() and normalize(part) in text:
+                matches.append(sub)
+                break
+    return matches
 
 
 # Keep the agent's narrowing only for a whole category; if a subcategory was named, search it directly
