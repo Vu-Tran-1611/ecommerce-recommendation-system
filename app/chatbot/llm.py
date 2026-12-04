@@ -16,7 +16,9 @@ MODEL = "gpt-5.4-mini" # Quick Reponse, cheap but less correctness
 # MODEL = "gpt-6.1-terra" # More correct but slower and more expensive than gpt-6-luna
 
 
-# Create the chat model shared by all agents
-def get_chat_model():
+# Create the chat model shared by all agents.
+# parallel_tool_calls=False makes the model call one tool at a time and read each result first.
+def get_chat_model(parallel_tool_calls: bool = True):
     # return ChatOllama(temperature=0, model=MODEL) # Using local Ollama LLM
-    return ChatOpenAI(model=MODEL, reasoning_effort="none") # Using Cloud LLM (i.e. OpenAI API)
+    extra = {} if parallel_tool_calls else {"model_kwargs": {"parallel_tool_calls": False}}
+    return ChatOpenAI(model=MODEL, reasoning_effort="none", **extra) # Using Cloud LLM (i.e. OpenAI API)

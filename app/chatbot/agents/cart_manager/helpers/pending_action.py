@@ -14,5 +14,6 @@ def pending_add(product_id: int, name: str, quantity: int, variants: dict | None
 def waiting_content(summary: str) -> str:
     return (
         '{"waiting_for_confirmation": "' + summary.replace('"', "'") + '", '
-        '"next": "Ask the shopper one short question to confirm this. Do not call other tools."}'
+        '"next": "Nothing changed yet. Finish the other clear tasks of the request, then end by asking '
+        'the shopper one short question to confirm this."}'
     )

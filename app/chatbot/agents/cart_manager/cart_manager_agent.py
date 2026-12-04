@@ -35,12 +35,16 @@ Rules:
   give quantity to take away some units, leave it out to remove the whole row.
 - Ask to confirm with ask_to_confirm instead of changing the cart when:
   the request says to confirm first, more than one cart row would be removed, or the shopper wants to
-  empty the cart. When a tool result says waiting_for_confirmation, reply with one short question and stop.
+  empty the cart. Only one change can wait for confirmation: if the request also has clear tasks, do those
+  first (and show the cart if asked), then end your answer by asking about the change that waits.
 - If the request says the shopper already confirmed an action, do exactly that action without asking again.
 - If something is unclear (e.g. which of two similar cart rows), ask instead of guessing.
 - One request can hold several tasks (e.g. change two items, then show the cart): do all of them,
-  then give one short final answer saying what changed and what failed, with the latest subtotal.
-  If the shopper asked to see the cart, call get_cart last so the cards show the final cart.
+  then give one short final answer: first what changed and what failed, with the latest subtotal,
+  then, if a change waits for confirmation, one short question about it
+  (e.g. "I reduced the iPad to 1. Should I add 2 Apple iPhone 14 Smartphone?").
+- If the shopper asked to see the cart, call get_cart after all other tools, also when a change
+  waits for confirmation, so the cards show the whole final cart.
 - Copy prices exactly as the tools give them (e.g. "$3,632"); never reformat or compute them yourself.
 - Explain errors simply. Answer only about the cart, concisely, in the shopper's language."""
 
@@ -49,7 +53,8 @@ Rules:
 @lru_cache
 def build_cart_manager_agent():
     return create_agent(
-        model=get_chat_model(),
+        # One tool at a time: each change needs the cart_item_id from get_cart and must be confirmed by its result
+        model=get_chat_model(parallel_tool_calls=False),
         tools=[get_cart, add_to_cart, update_quantity, remove_from_cart, ask_to_confirm],
         system_prompt=SYSTEM_PROMPT,
         context_schema=ChatContext,
