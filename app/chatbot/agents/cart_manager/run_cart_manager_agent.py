@@ -16,8 +16,9 @@ CHANGE_CLAIM = re.compile(
 )
 
 RETRY_NOTE = (
-    "Check: nothing in the cart has changed yet, because no change tool succeeded in this request. "
-    "Do the requested changes now with the tools, then answer again with only what the tools confirmed."
+    "Check: your last answer was wrong. Nothing in the cart has changed yet, because no change tool "
+    "succeeded in this request. Do the requested changes now with the tools. Then write a new, complete "
+    "answer from the latest tool results only; do not repeat your earlier answer or older numbers."
 )
 
 
