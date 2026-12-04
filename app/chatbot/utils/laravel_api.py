@@ -20,3 +20,26 @@ def laravel_get(path: str, params: dict | None = None) -> dict:
     )
     response.raise_for_status()
     return response.json()
+
+
+# Call a Laravel cart API endpoint as the shopper who owns the token; return the status code and JSON body
+def laravel_cart_request(
+    method: str,
+    path: str,
+    token: str,
+    params: dict | None = None,
+    body: dict | None = None,
+) -> tuple[int, dict]:
+    response = requests.request(
+        method,
+        f"{LARAVEL_API_URL}{path}",
+        params=params,
+        json=body,
+        headers={"Authorization": f"Bearer {token}", "Accept": "application/json"},
+        timeout=REQUEST_TIMEOUT_SECONDS,
+    )
+    try:
+        data = response.json()
+    except ValueError:
+        data = {"message": "The cart service returned an invalid response."}
+    return response.status_code, data

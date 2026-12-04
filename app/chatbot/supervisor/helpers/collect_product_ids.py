@@ -1,24 +1,47 @@
 from langchain_core.messages import ToolMessage
 
+from app.chatbot.supervisor.tools.delegate_to_cart_manager_agent import delegate_to_cart_manager_agent
 from app.chatbot.supervisor.tools.delegate_to_product_search_agent import delegate_to_product_search_agent
 
+# Delegates whose artifacts can hold product IDs for cards
+PRODUCT_DELEGATES = {delegate_to_product_search_agent.name, delegate_to_cart_manager_agent.name}
 
-# Collect one artifact field from the product search delegate's results, without duplicates
-def collect_artifact_values(messages, field: str) -> list:
+
+# Return the artifacts of one or more delegate tools, in order
+def delegate_artifacts(messages, tool_names: set[str]) -> list[dict]:
+    return [
+        message.artifact or {}
+        for message in messages
+        if isinstance(message, ToolMessage) and message.name in tool_names
+    ]
+
+
+# Collect one list field from the delegates' artifacts, without duplicates
+def collect_artifact_values(messages, field: str, tool_names: set[str]) -> list:
     values = []
-    for message in messages:
-        if isinstance(message, ToolMessage) and message.name == delegate_to_product_search_agent.name:
-            for value in (message.artifact or {}).get(field, []):
-                if value not in values:
-                    values.append(value)
+    for artifact in delegate_artifacts(messages, tool_names):
+        for value in artifact.get(field) or []:
+            if value not in values:
+                values.append(value)
     return values
 
 
 # Collect product IDs from a supervisor run
 def collect_product_ids(messages) -> list[int]:
-    return collect_artifact_values(messages, "product_ids")
+    return collect_artifact_values(messages, "product_ids", PRODUCT_DELEGATES)
 
 
 # Collect categories the user should narrow down with subcategory buttons
 def collect_narrow_categories(messages) -> list[str]:
-    return collect_artifact_values(messages, "narrow_categories")
+    return collect_artifact_values(messages, "narrow_categories", {delegate_to_product_search_agent.name})
+
+
+# Collect what the cart manager did: cart rows to show, a pending action, changes and login needs
+def collect_cart_result(messages) -> dict:
+    cart = {"cart_item_ids": [], "pending_action": None, "cart_changed": False, "login_required": False}
+    for artifact in delegate_artifacts(messages, {delegate_to_cart_manager_agent.name}):
+        cart["cart_item_ids"] = artifact.get("cart_item_ids") or cart["cart_item_ids"]
+        cart["pending_action"] = artifact.get("pending_action") or cart["pending_action"]
+        cart["cart_changed"] = cart["cart_changed"] or artifact.get("cart_changed", False)
+        cart["login_required"] = cart["login_required"] or artifact.get("login_required", False)
+    return cart

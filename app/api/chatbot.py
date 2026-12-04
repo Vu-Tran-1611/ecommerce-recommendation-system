@@ -3,8 +3,13 @@ import json
 from fastapi import APIRouter, HTTPException
 from langchain_core.messages import AIMessage, HumanMessage
 
+from app.chatbot.chat_context import ChatContext
 from app.chatbot.supervisor.shopping_supervisor import build_shopping_supervisor
-from app.chatbot.supervisor.helpers.collect_product_ids import collect_narrow_categories, collect_product_ids
+from app.chatbot.supervisor.helpers.collect_product_ids import (
+    collect_cart_result,
+    collect_narrow_categories,
+    collect_product_ids,
+)
 from app.schemas.chat_schema import ChatRequest
 
 router = APIRouter(prefix="/api", tags=["chatbot"])
@@ -30,7 +35,10 @@ def chat(request: ChatRequest | None = None, questions: str | None = None):
 
     try:
         shopping_supervisor = build_shopping_supervisor()
-        result = shopping_supervisor.invoke({"messages": to_messages(request)})
+        result = shopping_supervisor.invoke(
+            {"messages": to_messages(request)},
+            context=ChatContext(cart_token=request.cart_token),
+        )
         response = {"response": result["messages"][-1].content}
 
         # Add products only when the product search agent found some
@@ -42,6 +50,10 @@ def chat(request: ChatRequest | None = None, questions: str | None = None):
         narrow_categories = collect_narrow_categories(result["messages"])
         if narrow_categories:
             response["narrow_categories"] = narrow_categories
+
+        # Add what the cart manager did, so Laravel can show cart cards, confirm buttons or a login link
+        cart = collect_cart_result(result["messages"])
+        response.update({key: value for key, value in cart.items() if value})
         print("response:", json.dumps(response, indent=2))
 
         return response

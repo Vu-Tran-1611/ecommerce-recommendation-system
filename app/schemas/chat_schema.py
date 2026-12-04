@@ -13,3 +13,5 @@ class ChatHistoryMessage(BaseModel):
 class ChatRequest(BaseModel):
     message: str
     history: list[ChatHistoryMessage] = Field(default_factory=list)
+    # Cart-only token Laravel creates per message for a logged-in shopper; kept out of the prompt
+    cart_token: str | None = None

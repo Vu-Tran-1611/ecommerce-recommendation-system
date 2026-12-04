@@ -4,7 +4,9 @@ from langchain.agents import create_agent
 from langchain.agents.middleware import ToolCallLimitMiddleware
 from langchain_core.messages import HumanMessage
 
+from app.chatbot.chat_context import ChatContext
 from app.chatbot.llm import get_chat_model
+from app.chatbot.supervisor.tools.delegate_to_cart_manager_agent import delegate_to_cart_manager_agent
 from app.chatbot.supervisor.tools.delegate_to_product_search_agent import delegate_to_product_search_agent
 from app.chatbot.supervisor.tools.delegate_to_store_policy_agent import delegate_to_store_policy_agent
 
@@ -14,6 +16,7 @@ MAX_DELEGATIONS = 4
 SUB_AGENTS = [
     delegate_to_product_search_agent,
     delegate_to_store_policy_agent,
+    delegate_to_cart_manager_agent,
 ]
 
 SYSTEM_PROMPT = (
@@ -34,6 +37,14 @@ SYSTEM_PROMPT = (
     "or 'cheaper ones' with the product names, brand, category or price from the conversation and "
     "its [Shown products] lists (e.g. 'which one is the cheapest?' after Casio watches -> "
     "'Casio watches, cheapest first'). Policy follow-ups also need the product named. "
+    "Cart tasks (see the cart, add, remove or change quantities) go to the cart manager agent. "
+    "When the user means a shown product ('add the second one', 'add it'), give its id from "
+    "[Shown products] and say to confirm first (e.g. 'Add product_id 216, quantity 1. Ask the user to confirm first'). "
+    "Otherwise keep the product name exactly as the user wrote it; never complete or correct it "
+    "(e.g. 'add nestle bento' -> 'Add 1 nestle bento'), so the cart manager can ask about partial names. "
+    "If the last answer has [Waiting for confirmation: ...] and the user agrees (e.g. 'yes', 'do it', "
+    "'I agree'), send 'The user confirmed: ' plus that action to the cart manager agent. "
+    "If they say anything else, do not carry it out; handle the new message as usual. "
     "Answer only the latest message; earlier ones are context. "
     "If only one sub-agent was used, return its answer as given. "
     "If several were used, join their answers without changing their content. "
@@ -52,6 +63,8 @@ def build_shopping_supervisor():
         model=get_chat_model(),
         tools=SUB_AGENTS,
         system_prompt=SYSTEM_PROMPT,
+        # Pass the hidden cart token down to the cart tools
+        context_schema=ChatContext,
         middleware=[ToolCallLimitMiddleware(run_limit=MAX_DELEGATIONS)],
         name="shopping_supervisor",
     )

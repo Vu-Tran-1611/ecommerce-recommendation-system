@@ -62,7 +62,9 @@ The AI shopping assistant is a **multi-agent supervisor** system built with Lang
 ```
 User ─▶ POST /api/chat ─▶ Shopping Supervisor
                             ├─▶ Product Search Agent ─▶ search_products ─▶ Laravel /api/ai/products/search
-                            └─▶ Store Policy Agent   ─▶ retrieve_store_policies ─▶ Pinecone (policy PDF)
+                            ├─▶ Store Policy Agent   ─▶ retrieve_store_policies ─▶ Pinecone (policy PDF)
+                            └─▶ Cart Manager Agent   ─▶ get_cart / add_to_cart / remove_from_cart / ask_to_confirm
+                                                        ─▶ Laravel /api/ai/cart (shopper's own token)
 ```
 
 The supervisor also gets the last 10 messages of the conversation (sent by Laravel, which stores them in Redis). Sub-agents stay stateless: the supervisor rewrites follow-ups such as "which one is the cheapest?" into standalone tasks ("Casio watches, cheapest first").
@@ -73,6 +75,12 @@ The supervisor also gets the last 10 messages of the conversation (sent by Larav
 
   For a whole category with no details ("do you have clothes?", "cosmetics") it does not search: it returns `narrow_categories` and the website shows that category's subcategories as buttons. `helpers/narrow_categories.py` checks this in code: if the request names a subcategory ("hoodies"), that subcategory is searched directly instead.
 
+- **Cart Manager Agent** (based on Blake's agent from the CMPSC 441 group project)
+
+  Shows, adds to and removes from the logged-in shopper's cart through the Laravel cart API. Laravel creates a cart-only token for each chat message and deletes it after the answer; the token travels in a hidden `ChatContext` (`chat_context.py`), so the model never sees it. Guests are asked to log in.
+
+  It asks for confirmation instead of changing the cart when the request was interpreted ("add the second one"), a product name only partly matched, several rows would be removed, or the cart would be emptied. The pending action goes back to Laravel, which shows Confirm/Cancel buttons and carries it out itself; a typed "yes" also works.
+
 - **Store Policy Agent (Agentic RAG)**
 
   Answers policy questions from e-commerce policy documents stored in Pinecone, including shipping, returns, warranty, payment, FAQ, customer support, privacy policy, terms, and about-us. Answers come only from the retrieved context, which lowers the risk of hallucination.
@@ -82,15 +90,17 @@ The supervisor also gets the last 10 messages of the conversation (sent by Larav
 ```
 app/chatbot/
 ├── llm.py                          # Shared chat model
+├── chat_context.py                 # Hidden per-request data for tools (the shopper's cart token)
 ├── utils/
-│   └── laravel_api.py              # Calls Laravel AI API with the service key
+│   └── laravel_api.py              # Calls Laravel AI API with the service key, or the cart API with a token
 ├── supervisor/
 │   ├── shopping_supervisor.py      # Routes tasks to sub-agents (SUB_AGENTS registry)
 │   ├── helpers/
-│   │   └── collect_product_ids.py  # Reads product IDs and categories to narrow from a supervisor run
+│   │   └── collect_product_ids.py  # Reads product IDs, categories to narrow and cart results from a run
 │   └── tools/                      # One delegate tool per sub-agent: run it, format for the supervisor
 │       ├── delegate_to_product_search_agent.py
-│       └── delegate_to_store_policy_agent.py
+│       ├── delegate_to_store_policy_agent.py
+│       └── delegate_to_cart_manager_agent.py
 └── agents/                         # One folder per agent
     ├── product_search/
     │   ├── product_search_agent.py     # Returns a message + product IDs (structured output)
@@ -101,6 +111,17 @@ app/chatbot/
     │   │   └── search_result.py        # Structured result, or found products if stopped early
     │   └── tools/
     │       └── search_products.py
+    ├── cart_manager/
+    │   ├── cart_manager_agent.py       # Cart rules prompt, tool call limit
+    │   ├── run_cart_manager_agent.py   # Invokes the agent with the token, collects cart rows and pending actions
+    │   ├── helpers/
+    │   │   ├── cart_api.py             # Calls the cart API, trims results for the model
+    │   │   └── pending_action.py       # Describes a change waiting for confirmation
+    │   └── tools/
+    │       ├── get_cart.py
+    │       ├── add_to_cart.py
+    │       ├── remove_from_cart.py
+    │       └── ask_to_confirm.py
     └── store_policy/
         ├── store_policy_agent.py
         ├── run_store_policy_agent.py   # Invokes the agent, returns its answer
@@ -222,6 +243,8 @@ All endpoints are prefixed with `/api`.
     ]
   }
   ```
+  Laravel also sends `cart_token` for a logged-in shopper: a cart-only token made for this message. It is passed to the cart tools in a hidden context, never to the prompt or history.
+
   Older callers can still send only the query parameter `questions` (no history).
 
   Response:
@@ -234,6 +257,10 @@ All endpoints are prefixed with `/api`.
   - `response`: plain text with simple Markdown, no HTML.
   - `narrow_categories`: catalog categories to narrow down with subcategory buttons. Only present for broad category requests, which return no products.
   - `products`: product IDs picked by the Product Search Agent, most relevant first. Laravel loads them and renders the product cards. Only present when products were found, so policy answers return `response` alone.
+  - `cart_item_ids`: cart rows to show as cart cards (the whole cart, or the added/changed row).
+  - `pending_action`: a cart change waiting for the shopper, e.g. `{"type": "add", "product_id": 257, "quantity": 1, "variants": {}, "summary": "add 1 x Apple MacBook Air M2 Laptop"}` or `{"type": "remove", "items": [{"cart_item_id": 11, "quantity": null}], "summary": "..."}`.
+  - `cart_changed`: true when the cart changed, so the website updates its cart count.
+  - `login_required`: true when a guest asked for a cart task.
 
 ---
 
