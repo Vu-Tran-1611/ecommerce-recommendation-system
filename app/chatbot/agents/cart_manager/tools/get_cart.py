@@ -2,7 +2,7 @@ import json
 
 from langchain.tools import ToolRuntime, tool
 
-from app.chatbot.agents.cart_manager.helpers.cart_api import call_cart_api, error_text, short_item
+from app.chatbot.agents.cart_manager.helpers.cart_api import call_cart_api, error_text, short_item, short_totals
 from app.chatbot.chat_context import ChatContext
 
 
@@ -23,6 +23,5 @@ def get_cart(runtime: ToolRuntime[ChatContext]) -> tuple[str, dict]:
         return error_text(data), {}
 
     items = [short_item(item) for item in data["items"]]
-    content = json.dumps({"count": data["count"], "total_quantity": data["total_quantity"],
-                          "subtotal": data["subtotal"], "items": items})
+    content = json.dumps({**short_totals(data), "items": items})
     return content, {"cart_item_ids": [item["cart_item_id"] for item in items]}

@@ -63,7 +63,7 @@ The AI shopping assistant is a **multi-agent supervisor** system built with Lang
 User ─▶ POST /api/chat ─▶ Shopping Supervisor
                             ├─▶ Product Search Agent ─▶ search_products ─▶ Laravel /api/ai/products/search
                             ├─▶ Store Policy Agent   ─▶ retrieve_store_policies ─▶ Pinecone (policy PDF)
-                            └─▶ Cart Manager Agent   ─▶ get_cart / add_to_cart / remove_from_cart / ask_to_confirm
+                            └─▶ Cart Manager Agent   ─▶ get_cart / add_to_cart / update_quantity / remove_from_cart / ask_to_confirm
                                                         ─▶ Laravel /api/ai/cart (shopper's own token)
 ```
 
@@ -120,6 +120,7 @@ app/chatbot/
     │   └── tools/
     │       ├── get_cart.py
     │       ├── add_to_cart.py
+    │       ├── update_quantity.py      # Sets an exact quantity ("make it 2")
     │       ├── remove_from_cart.py
     │       └── ask_to_confirm.py
     └── store_policy/

@@ -4,7 +4,7 @@ from typing import Dict, Optional
 import requests
 from langchain.tools import ToolRuntime, tool
 
-from app.chatbot.agents.cart_manager.helpers.cart_api import SERVICE_ERROR, call_cart_api, error_text, short_item
+from app.chatbot.agents.cart_manager.helpers.cart_api import SERVICE_ERROR, call_cart_api, error_text, short_item, short_totals
 from app.chatbot.agents.cart_manager.helpers.pending_action import pending_add, waiting_content
 from app.chatbot.chat_context import ChatContext
 from app.chatbot.utils.laravel_api import laravel_get
@@ -20,8 +20,9 @@ def add_to_cart(
 ) -> tuple[str, dict]:
     """Add a product to the shopper's cart right away.
 
-    Use it only for a clear request. Prefer product_id when you know it; otherwise give the
-    product name. Adding the same product and variants again raises the quantity.
+    Use it only for a clear request to add a product. Prefer product_id when you know it; otherwise
+    give the product name. Adding the same product and variants again raises the quantity by the
+    given amount. To set an item already in the cart to an exact number, use update_quantity.
 
     product_id -- The product's id
     name -- The product name, when the id is unknown
@@ -49,7 +50,9 @@ def add_to_cart(
         if not candidates:
             return json.dumps({"error": "product_not_found", "message": f'No product matches "{name}".'}), {}
         if len(candidates) > 1:
-            return json.dumps({"error": "ambiguous_name", "candidates": candidates}), {
+            return json.dumps({"error": "ambiguous_name", "candidates": candidates,
+                               "next": "Nothing was added. Say you found several matches (shown as cards) "
+                                       "and ask which one they would like to add."}), {
                 "product_ids": [c["product_id"] for c in candidates]
             }
         # One partial match: ask the shopper to confirm it instead of adding it
@@ -68,5 +71,5 @@ def add_to_cart(
     if status != 201:
         return error_text(data), {}
 
-    content = json.dumps({"added": short_item(data["item"]), "cart": data["cart"]})
+    content = json.dumps({"added": short_item(data["item"]), "cart": short_totals(data["cart"])})
     return content, {"cart_item_ids": [data["item"]["cart_item_id"]], "cart_changed": True}

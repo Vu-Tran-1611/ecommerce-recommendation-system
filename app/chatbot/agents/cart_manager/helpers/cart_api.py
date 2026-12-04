@@ -22,6 +22,11 @@ def call_cart_api(context: ChatContext, method: str, path: str, **kwargs) -> tup
     return status, data
 
 
+# Format a price as text like "$1,199" or "$36.50", so the model copies it instead of formatting it
+def money(value: float) -> str:
+    return f"${value:,.0f}" if float(value).is_integer() else f"${value:,.2f}"
+
+
 # Keep only what the model needs from a cart item
 def short_item(item: dict) -> dict:
     return {
@@ -30,9 +35,14 @@ def short_item(item: dict) -> dict:
         "name": item["name"],
         "variants": item.get("variants") or {},
         "quantity": item["quantity"],
-        "unit_price": item["unit_price"],
-        "line_total": item["line_total"],
+        "unit_price": money(item["unit_price"]),
+        "line_total": money(item["line_total"]),
     }
+
+
+# Summarize cart totals with a formatted subtotal
+def short_totals(cart: dict) -> dict:
+    return {"rows": cart["count"], "total_quantity": cart["total_quantity"], "subtotal": money(cart["subtotal"])}
 
 
 # Turn an API error into short text for the model, keeping options it can offer the shopper

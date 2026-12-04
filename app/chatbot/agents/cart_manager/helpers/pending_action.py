@@ -6,7 +6,7 @@ def pending_add(product_id: int, name: str, quantity: int, variants: dict | None
         "product_id": product_id,
         "quantity": quantity,
         "variants": variants or {},
-        "summary": f"add {quantity} x {name}{options}",
+        "summary": f"add {quantity} {name}{options}",
     }
 
 

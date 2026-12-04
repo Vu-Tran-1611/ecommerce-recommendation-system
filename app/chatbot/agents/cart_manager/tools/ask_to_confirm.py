@@ -61,7 +61,7 @@ def ask_to_confirm(
         unknown = [item.cart_item_id for item in items if item.cart_item_id not in rows]
         if unknown:
             return json.dumps({"error": "item_not_found", "message": f"Not in the cart: {unknown}. Call get_cart."}), {}
-        parts = [f"{item.quantity} x {rows[item.cart_item_id]['name']}" if item.quantity
+        parts = [f"{item.quantity} {rows[item.cart_item_id]['name']}" if item.quantity
                  else rows[item.cart_item_id]["name"] for item in items]
         pending = {"type": "remove", "items": [item.model_dump() for item in items],
                    "summary": "remove " + ", ".join(parts)}
