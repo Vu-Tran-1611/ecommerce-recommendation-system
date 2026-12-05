@@ -64,10 +64,5 @@ class ComiRecService(BaseRecommendationService):
     
         top_scores,top_items = torch.topk(final_scores,k=top_k)
         
-        # Testing  
-        print("scores:", final_scores)
-        print("padded_sequence:", padded_sequence) 
-        print("top_items:", top_items.tolist())
-        # Testing 
 
         return [self.item_index_to_id[item_index] for item_index in top_items.tolist()]

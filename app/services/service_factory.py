@@ -8,7 +8,17 @@ from app.services.twotower_service import TwoTowerService
 class RecommendationServiceFactory: 
     def __init__(self,model_loader):
         self.model_loader = model_loader 
-    def get_service(self,model_name:str,version=None): 
+        # Services built so far; building one can rebuild a whole network, so it happens once per model
+        self._services = {}
+
+    # Return the service for a model, building it on first use
+    def get_service(self,model_name:str,version=None):
+        key = (model_name, version)
+        if key not in self._services:
+            self._services[key] = self._build_service(model_name, version)
+        return self._services[key]
+
+    def _build_service(self,model_name:str,version=None): 
         if model_name == "similar_products":
             return SimilarProductsService(
                 self.model_loader.similar_products_model,

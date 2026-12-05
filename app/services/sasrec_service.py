@@ -57,9 +57,5 @@ class SasRecService(BaseRecommendationService):
             scores[item_index] = float("-inf")
         top_scores,top_items = torch.topk(scores,k=top_k)
         
-        # Testing 
-        print("padded_sequence:", padded_sequence) 
-        print("top_items:", top_items.tolist())
-        # Testing 
 
         return [self.item_index_to_id[item_index] for item_index in top_items.tolist()]
