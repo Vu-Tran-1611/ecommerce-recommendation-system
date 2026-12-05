@@ -35,7 +35,8 @@ def add_to_cart(
     added -- the new cart row is shown to the shopper as a card
     waiting_for_confirmation -- the name only partly matched; nothing was added, ask the shopper to confirm it
     ambiguous_name -- several products match; nothing was added, ask which one (shown as cards)
-    variant_required, not_enough_stock, product_not_found -- nothing was added, explain or ask
+    waiting_for_confirmation with options to pick -- the product needs variants; the card lets the shopper pick them
+    not_enough_stock, product_not_found -- nothing was added, explain or ask
     """
     if product_id is None and not name:
         return json.dumps({"error": "missing_product", "message": "Give a product_id or a name."}), {}
@@ -68,8 +69,28 @@ def add_to_cart(
     status, data = call_cart_api(runtime.context, "POST", "/api/ai/cart/items", body=body)
     if status is None:
         return data, {}
+    # Missing or unknown variants: let the shopper pick them on the product card instead of in text
+    if data.get("error") == "variant_required":
+        return pick_variants(product_id, quantity, variants)
     if status != 201:
         return error_text(data), {}
 
     content = json.dumps({"added": short_item(data["item"]), "cart": short_totals(data["cart"])})
     return content, {"cart_item_ids": [data["item"]["cart_item_id"]], "cart_changed": True}
+
+
+# Wait for the shopper to pick the product's variants on the card; options they already named stay selected
+def pick_variants(product_id: int, quantity: int, variants: Optional[Dict[str, str]]) -> tuple[str, dict]:
+    try:
+        found = laravel_get("/api/ai/products/details", {"product_id": product_id})
+    except requests.RequestException:
+        return SERVICE_ERROR, {}
+    name = found["data"][0]["name"] if found["data"] else "this product"
+    pending = pending_add(product_id, name, quantity, variants)
+    content = json.dumps({
+        "waiting_for_confirmation": pending["summary"],
+        "next": "Nothing was added. The product card lets the shopper pick its options (size, color...). "
+                "Finish the other clear tasks, then ask them to pick the options on the card and confirm. "
+                "Do not list the options.",
+    })
+    return content, {"pending_action": pending, "product_ids": [product_id]}
