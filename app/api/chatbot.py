@@ -9,6 +9,7 @@ from app.chatbot.supervisor.helpers.collect_product_ids import (
     collect_cart_result,
     collect_narrow_categories,
     collect_product_ids,
+    collect_stock_product_ids,
 )
 from app.schemas.chat_schema import ChatRequest
 
@@ -57,6 +58,11 @@ def chat(request: ChatRequest | None = None, questions: str | None = None):
         product_ids = collect_product_ids(result["messages"])
         if product_ids:
             response["products"] = product_ids
+
+        # Add products whose cards show a stock line, when the inventory agent answered
+        stock_product_ids = collect_stock_product_ids(result["messages"])
+        if stock_product_ids:
+            response["stock_product_ids"] = stock_product_ids
 
         # Add categories to narrow down when the request was too broad
         narrow_categories = collect_narrow_categories(result["messages"])

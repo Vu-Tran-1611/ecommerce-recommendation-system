@@ -63,8 +63,10 @@ The AI shopping assistant is a **multi-agent supervisor** system built with Lang
 User ─▶ POST /api/chat ─▶ Shopping Supervisor
                             ├─▶ Product Search Agent ─▶ search_products ─▶ Laravel /api/ai/products/search
                             ├─▶ Store Policy Agent   ─▶ retrieve_store_policies ─▶ Pinecone (policy PDF)
-                            └─▶ Cart Manager Agent   ─▶ get_cart / add_to_cart / update_quantity / remove_from_cart / ask_to_confirm
-                                                        ─▶ Laravel /api/ai/cart (shopper's own token)
+                            ├─▶ Cart Manager Agent   ─▶ get_cart / add_to_cart / update_quantity / remove_from_cart / ask_to_confirm
+                            │                           ─▶ Laravel /api/ai/cart (shopper's own token)
+                            └─▶ Inventory Agent      ─▶ check_availability / check_restock
+                                                        ─▶ Laravel /api/ai/products/availability, /api/ai/products/restock
 ```
 
 The supervisor also gets the last 10 messages of the conversation (sent by Laravel, which stores them in Redis). Sub-agents stay stateless: the supervisor rewrites follow-ups such as "which one is the cheapest?" into standalone tasks ("Casio watches, cheapest first").
@@ -81,6 +83,10 @@ The supervisor also gets the last 10 messages of the conversation (sent by Larav
 
   It asks for confirmation instead of changing the cart when the request was interpreted ("add the second one"), a product name only partly matched, several rows would be removed, or the cart would be emptied. The pending action goes back to Laravel, which shows Confirm/Cancel buttons and carries it out itself; a typed "yes" also works.
 
+- **Inventory Agent** (based on Arjun's idea from the CMPSC 441 group project; his code is not used)
+
+  Answers stock questions about a specific product: is it in stock, how many are left, is a quantity available ("do you have 10 Takis?"), its current price, and when it will be restocked. `check_availability` adds the next delivery by itself when the one matching product is out of stock or short, so the answer says when more arrives. Without a scheduled delivery it says none is scheduled, never a made-up date. A partial name with several matches makes it ask which product. The supervisor sends browsing a category ("do you have hoodies?") to the Product Search Agent instead. The products come back as `stock_product_ids`, and their chat cards show a stock line.
+
 - **Store Policy Agent (Agentic RAG)**
 
   Answers policy questions from e-commerce policy documents stored in Pinecone, including shipping, returns, warranty, payment, FAQ, customer support, privacy policy, terms, and about-us. Answers come only from the retrieved context, which lowers the risk of hallucination.
@@ -92,7 +98,8 @@ app/chatbot/
 ├── llm.py                          # Shared chat model
 ├── chat_context.py                 # Hidden per-request data for tools (the shopper's cart token)
 ├── utils/
-│   └── laravel_api.py              # Calls Laravel AI API with the service key, or the cart API with a token
+│   ├── laravel_api.py              # Calls Laravel AI API with the service key, or the cart API with a token
+│   └── formatting.py               # Formats prices and dates so the model copies them
 ├── supervisor/
 │   ├── shopping_supervisor.py      # Routes tasks to sub-agents (SUB_AGENTS registry)
 │   ├── helpers/
@@ -100,7 +107,8 @@ app/chatbot/
 │   └── tools/                      # One delegate tool per sub-agent: run it, format for the supervisor
 │       ├── delegate_to_product_search_agent.py
 │       ├── delegate_to_store_policy_agent.py
-│       └── delegate_to_cart_manager_agent.py
+│       ├── delegate_to_cart_manager_agent.py
+│       └── delegate_to_inventory_agent.py
 └── agents/                         # One folder per agent
     ├── product_search/
     │   ├── product_search_agent.py     # Returns a message + product IDs (structured output)
@@ -123,6 +131,14 @@ app/chatbot/
     │       ├── update_quantity.py      # Sets an exact quantity ("make it 2")
     │       ├── remove_from_cart.py
     │       └── ask_to_confirm.py
+    ├── inventory/
+    │   ├── inventory_agent.py          # Stock rules prompt, tool call limit
+    │   ├── run_inventory_agent.py      # Invokes the agent, collects the products it found
+    │   ├── helpers/
+    │   │   └── inventory_api.py        # Looks up products by id or name, builds tool results
+    │   └── tools/
+    │       ├── check_availability.py   # Stock, price, quantity check (+ restock when short)
+    │       └── check_restock.py        # Next delivery date and quantity
     └── store_policy/
         ├── store_policy_agent.py
         ├── run_store_policy_agent.py   # Invokes the agent, returns its answer
@@ -259,6 +275,7 @@ All endpoints are prefixed with `/api`.
   - `narrow_categories`: catalog categories to narrow down with subcategory buttons. Only present for broad category requests, which return no products.
   - `products`: product IDs picked by the Product Search Agent, most relevant first. Laravel loads them and renders the product cards. Only present when products were found, so policy answers return `response` alone.
   - `cart_item_ids`: cart rows to show as cart cards (the whole cart, or the added/changed row).
+  - `stock_product_ids`: products whose cards show a stock line. Only present when the Inventory Agent answered.
   - `pending_action`: a cart change waiting for the shopper, e.g. `{"type": "add", "product_id": 257, "quantity": 1, "variants": {}, "summary": "add 1 x Apple MacBook Air M2 Laptop"}` or `{"type": "remove", "items": [{"cart_item_id": 11, "quantity": null}], "summary": "..."}`.
   - `cart_changed`: true when the cart changed, so the website updates its cart count.
   - `login_required`: true when a guest asked for a cart task.

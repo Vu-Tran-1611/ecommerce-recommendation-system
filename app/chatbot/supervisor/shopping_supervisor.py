@@ -7,6 +7,7 @@ from langchain_core.messages import HumanMessage
 from app.chatbot.chat_context import ChatContext
 from app.chatbot.llm import get_chat_model
 from app.chatbot.supervisor.tools.delegate_to_cart_manager_agent import delegate_to_cart_manager_agent
+from app.chatbot.supervisor.tools.delegate_to_inventory_agent import delegate_to_inventory_agent
 from app.chatbot.supervisor.tools.delegate_to_product_search_agent import delegate_to_product_search_agent
 from app.chatbot.supervisor.tools.delegate_to_store_policy_agent import delegate_to_store_policy_agent
 
@@ -17,6 +18,7 @@ SUB_AGENTS = [
     delegate_to_product_search_agent,
     delegate_to_store_policy_agent,
     delegate_to_cart_manager_agent,
+    delegate_to_inventory_agent,
 ]
 
 SYSTEM_PROMPT = (
@@ -29,6 +31,11 @@ SYSTEM_PROMPT = (
     "A product choice that answers a cart question (e.g. 'the second one' after 'which one would you like "
     "to add?') is also a cart task. Never ask cart questions yourself (e.g. 'Should I add ...?'): only "
     "the cart manager asks them, because only its questions come with Confirm and Cancel buttons. "
+    "Stock rule: if the latest message asks whether a specific product is in stock or available, how many "
+    "are left, whether a quantity is available, or when it will be restocked or back, send it to the inventory "
+    "agent (e.g. 'is the iPhone 16 Pro Max in stock?', 'do you have 10 Takis?', 'when will it be back?' after a "
+    "shown product). It also gives the product's price and shows its card, so do not send the same product to the "
+    "product search agent too. Browsing a whole category or type (e.g. 'do you have hoodies?') stays with the product search agent. "
     "If the user asks several things, split them and send each part to its sub-agent. "
     "Send all product requests in one message to the product search agent. "
     "If a request is too vague to act on (e.g. 'I want to search some products'), "

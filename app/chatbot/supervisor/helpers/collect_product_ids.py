@@ -1,10 +1,15 @@
 from langchain_core.messages import ToolMessage
 
 from app.chatbot.supervisor.tools.delegate_to_cart_manager_agent import delegate_to_cart_manager_agent
+from app.chatbot.supervisor.tools.delegate_to_inventory_agent import delegate_to_inventory_agent
 from app.chatbot.supervisor.tools.delegate_to_product_search_agent import delegate_to_product_search_agent
 
 # Delegates whose artifacts can hold product IDs for cards
-PRODUCT_DELEGATES = {delegate_to_product_search_agent.name, delegate_to_cart_manager_agent.name}
+PRODUCT_DELEGATES = {
+    delegate_to_product_search_agent.name,
+    delegate_to_cart_manager_agent.name,
+    delegate_to_inventory_agent.name,
+}
 
 
 # Return the artifacts of one or more delegate tools, in order
@@ -29,6 +34,11 @@ def collect_artifact_values(messages, field: str, tool_names: set[str]) -> list:
 # Collect product IDs from a supervisor run
 def collect_product_ids(messages) -> list[int]:
     return collect_artifact_values(messages, "product_ids", PRODUCT_DELEGATES)
+
+
+# Collect products whose cards should show a stock line
+def collect_stock_product_ids(messages) -> list[int]:
+    return collect_artifact_values(messages, "stock_product_ids", {delegate_to_inventory_agent.name})
 
 
 # Collect categories the user should narrow down with subcategory buttons

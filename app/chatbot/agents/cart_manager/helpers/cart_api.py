@@ -3,6 +3,7 @@ import json
 import requests
 
 from app.chatbot.chat_context import ChatContext
+from app.chatbot.utils.formatting import money
 from app.chatbot.utils.laravel_api import laravel_cart_request
 
 LOGIN_REQUIRED = "The shopper is not logged in, so the cart cannot be used. Ask them to log in first."
@@ -20,11 +21,6 @@ def call_cart_api(context: ChatContext, method: str, path: str, **kwargs) -> tup
     if status == 401:
         return None, LOGIN_REQUIRED
     return status, data
-
-
-# Format a price as text like "$1,199" or "$36.50", so the model copies it instead of formatting it
-def money(value: float) -> str:
-    return f"${value:,.0f}" if float(value).is_integer() else f"${value:,.2f}"
 
 
 # Keep only what the model needs from a cart item
