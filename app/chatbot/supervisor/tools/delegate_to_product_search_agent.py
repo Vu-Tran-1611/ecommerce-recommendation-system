@@ -10,6 +10,8 @@ def delegate_to_product_search_agent(request: str) -> tuple[str, dict]:
     Use it when the user wants to find, browse or compare products, e.g. by keyword,
     category, subcategory, brand, price range or type (top, featured, new arrival, best).
     The chosen products are shown to the user as cards below your answer.
+    Never use it when the user asks to add, buy, remove or change something in the cart, even with a
+    vague product (e.g. "can you add hoodie"): that goes to the Cart Manager Agent, which finds the matches.
 
     request -- The user's product request, rewritten as a clear standalone task.
     """

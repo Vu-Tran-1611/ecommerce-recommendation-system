@@ -1,7 +1,7 @@
 import json
 
 from fastapi import APIRouter, HTTPException
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from app.chatbot.chat_context import ChatContext
 from app.chatbot.supervisor.shopping_supervisor import build_shopping_supervisor
@@ -25,6 +25,18 @@ def to_messages(request: ChatRequest) -> list:
     return messages
 
 
+# Return the supervisor's answer, or the last sub-agent answer when the supervisor left it empty
+def final_answer(messages: list) -> str:
+    answer = messages[-1].content
+    if isinstance(answer, str) and answer.strip():
+        return answer
+
+    for message in reversed(messages):
+        if isinstance(message, ToolMessage) and isinstance(message.content, str) and message.content.strip():
+            return message.content
+    return answer if isinstance(answer, str) else ""
+
+
 @router.post("/chat")
 def chat(request: ChatRequest | None = None, questions: str | None = None):
     # Older callers send only ?questions=..., without history
@@ -39,7 +51,7 @@ def chat(request: ChatRequest | None = None, questions: str | None = None):
             {"messages": to_messages(request)},
             context=ChatContext(cart_token=request.cart_token),
         )
-        response = {"response": result["messages"][-1].content}
+        response = {"response": final_answer(result["messages"])}
 
         # Add products only when the product search agent found some
         product_ids = collect_product_ids(result["messages"])

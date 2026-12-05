@@ -11,7 +11,8 @@ def delegate_to_cart_manager_agent(request: str, runtime: ToolRuntime[ChatContex
     """Send a shopping cart task to the Cart Manager Agent.
 
     Use it when the user wants to see their cart, add products to it, remove products from it,
-    or change quantities. Cart items and added products are shown as cards below your answer.
+    or change quantities, even when the product is vague (e.g. "can you add hoodie" -> "Add 1 hoodie"):
+    it searches the product itself and asks which one. Cart items and added products are shown as cards below your answer.
 
     request -- The cart task rewritten as a clear standalone task, with product ids when known
                (e.g. "Add product_id 216, quantity 1").
