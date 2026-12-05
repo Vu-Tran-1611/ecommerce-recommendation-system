@@ -61,12 +61,12 @@ The AI shopping assistant is a **multi-agent supervisor** system built with Lang
 
 ```
 User ─▶ POST /api/chat ─▶ Shopping Supervisor
-                            ├─▶ Product Search Agent ─▶ search_products ─▶ Laravel /api/ai/products/search
-                            ├─▶ Store Policy Agent   ─▶ retrieve_store_policies ─▶ Pinecone (policy PDF)
-                            ├─▶ Cart Manager Agent   ─▶ get_cart / add_to_cart / update_quantity / remove_from_cart / ask_to_confirm
+                            ├─▶ Cart Manager Agent   ─▶ add_to_cart / ask_to_confirm / get_cart / remove_from_cart / update_quantity
                             │                           ─▶ Laravel /api/ai/cart (shopper's own token)
-                            └─▶ Inventory Agent      ─▶ check_availability / check_restock
-                                                        ─▶ Laravel /api/ai/products/availability, /api/ai/products/restock
+                            ├─▶ Inventory Agent      ─▶ check_availability / check_restock
+                            │                           ─▶ Laravel /api/ai/products/availability, /api/ai/products/restock
+                            ├─▶ Product Search Agent ─▶ search_products ─▶ Laravel /api/ai/products/search
+                            └─▶ Store Policy Agent   ─▶ retrieve_store_policies ─▶ Pinecone (policy PDF)
 ```
 
 The supervisor also gets the last 10 messages of the conversation (sent by Laravel, which stores them in Redis). Sub-agents stay stateless: the supervisor rewrites follow-ups such as "which one is the cheapest?" into standalone tasks ("Casio watches, cheapest first").
@@ -105,11 +105,31 @@ app/chatbot/
 │   ├── helpers/
 │   │   └── collect_product_ids.py  # Reads product IDs, categories to narrow and cart results from a run
 │   └── tools/                      # One delegate tool per sub-agent: run it, format for the supervisor
-│       ├── delegate_to_product_search_agent.py
-│       ├── delegate_to_store_policy_agent.py
 │       ├── delegate_to_cart_manager_agent.py
-│       └── delegate_to_inventory_agent.py
+│       ├── delegate_to_inventory_agent.py
+│       ├── delegate_to_product_search_agent.py
+│       └── delegate_to_store_policy_agent.py
 └── agents/                         # One folder per agent
+    ├── cart_manager/
+    │   ├── cart_manager_agent.py       # Cart rules prompt, tool call limit
+    │   ├── run_cart_manager_agent.py   # Invokes the agent with the token, collects cart rows and pending actions
+    │   ├── helpers/
+    │   │   ├── cart_api.py             # Calls the cart API, trims results for the model
+    │   │   └── pending_action.py       # Describes a change waiting for confirmation
+    │   └── tools/
+    │       ├── add_to_cart.py
+    │       ├── ask_to_confirm.py
+    │       ├── get_cart.py
+    │       ├── remove_from_cart.py
+    │       └── update_quantity.py      # Sets an exact quantity ("make it 2")
+    ├── inventory/
+    │   ├── inventory_agent.py          # Stock rules prompt, tool call limit
+    │   ├── run_inventory_agent.py      # Invokes the agent, collects the products it found
+    │   ├── helpers/
+    │   │   └── inventory_api.py        # Looks up products by id or name, builds tool results
+    │   └── tools/
+    │       ├── check_availability.py   # Stock, price, quantity check (+ restock when short)
+    │       └── check_restock.py        # Next delivery date and quantity
     ├── product_search/
     │   ├── product_search_agent.py     # Returns a message + product IDs (structured output)
     │   ├── run_product_search_agent.py # Invokes the agent, then checks its narrowing
@@ -119,26 +139,6 @@ app/chatbot/
     │   │   └── search_result.py        # Structured result, or found products if stopped early
     │   └── tools/
     │       └── search_products.py
-    ├── cart_manager/
-    │   ├── cart_manager_agent.py       # Cart rules prompt, tool call limit
-    │   ├── run_cart_manager_agent.py   # Invokes the agent with the token, collects cart rows and pending actions
-    │   ├── helpers/
-    │   │   ├── cart_api.py             # Calls the cart API, trims results for the model
-    │   │   └── pending_action.py       # Describes a change waiting for confirmation
-    │   └── tools/
-    │       ├── get_cart.py
-    │       ├── add_to_cart.py
-    │       ├── update_quantity.py      # Sets an exact quantity ("make it 2")
-    │       ├── remove_from_cart.py
-    │       └── ask_to_confirm.py
-    ├── inventory/
-    │   ├── inventory_agent.py          # Stock rules prompt, tool call limit
-    │   ├── run_inventory_agent.py      # Invokes the agent, collects the products it found
-    │   ├── helpers/
-    │   │   └── inventory_api.py        # Looks up products by id or name, builds tool results
-    │   └── tools/
-    │       ├── check_availability.py   # Stock, price, quantity check (+ restock when short)
-    │       └── check_restock.py        # Next delivery date and quantity
     └── store_policy/
         ├── store_policy_agent.py
         ├── run_store_policy_agent.py   # Invokes the agent, returns its answer

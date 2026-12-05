@@ -13,12 +13,12 @@ from app.chatbot.supervisor.tools.delegate_to_store_policy_agent import delegate
 
 MAX_DELEGATIONS = 4
 
-# Register sub-agents
+# Register sub-agents, sorted by name
 SUB_AGENTS = [
-    delegate_to_product_search_agent,
-    delegate_to_store_policy_agent,
     delegate_to_cart_manager_agent,
     delegate_to_inventory_agent,
+    delegate_to_product_search_agent,
+    delegate_to_store_policy_agent,
 ]
 
 SYSTEM_PROMPT = (

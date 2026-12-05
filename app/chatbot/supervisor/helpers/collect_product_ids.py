@@ -6,9 +6,9 @@ from app.chatbot.supervisor.tools.delegate_to_product_search_agent import delega
 
 # Delegates whose artifacts can hold product IDs for cards
 PRODUCT_DELEGATES = {
-    delegate_to_product_search_agent.name,
     delegate_to_cart_manager_agent.name,
     delegate_to_inventory_agent.name,
+    delegate_to_product_search_agent.name,
 }
 
 

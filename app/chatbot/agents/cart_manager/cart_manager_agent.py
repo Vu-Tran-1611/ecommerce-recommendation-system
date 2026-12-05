@@ -54,7 +54,7 @@ def build_cart_manager_agent():
     return create_agent(
         # One tool at a time: each change needs the cart_item_id from get_cart and must be confirmed by its result
         model=get_chat_model(parallel_tool_calls=False),
-        tools=[get_cart, add_to_cart, update_quantity, remove_from_cart, ask_to_confirm],
+        tools=[add_to_cart, ask_to_confirm, get_cart, remove_from_cart, update_quantity],
         system_prompt=SYSTEM_PROMPT,
         context_schema=ChatContext,
         middleware=[ToolCallLimitMiddleware(run_limit=MAX_TOOL_CALLS, exit_behavior="end")],
