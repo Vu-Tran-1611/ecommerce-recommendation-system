@@ -307,6 +307,7 @@ All endpoints are prefixed with `/api`.
   - `pending_action`: a cart change waiting for the shopper, e.g. `{"type": "add", "product_id": 257, "quantity": 1, "variants": {}, "summary": "add 1 x Apple MacBook Air M2 Laptop"}` or `{"type": "remove", "items": [{"cart_item_id": 11, "quantity": null}], "summary": "..."}`.
   - `cart_changed`: true when the cart changed, so the website updates its cart count.
   - `login_required`: true when a guest asked for a cart task or a price match.
+  - `cart_checked`: true when the Cart Manager Agent ran, even if the cart was empty, so Laravel knows the answer depends on the cart.
   - `price_match_id`: the store's saved price-match decision; Laravel shows our item and the retailer's side by side. Only present when the Price Match Agent asked the store.
 
 ---

@@ -17,6 +17,7 @@ def request_price_match(
     price: float,
     runtime: ToolRuntime[ChatContext],
     condition: str | None = None,
+    description: str | None = None,
 ) -> tuple[str, dict]:
     """Ask the store to match a competitor listing's price. The store's rules decide, not you.
 
@@ -24,6 +25,7 @@ def request_price_match(
     listing_id -- The chosen listing's id from search_competitors
     price -- The listing's own price for this item, copied from its prices_on_page (e.g. 279.99)
     condition -- The listing's condition when it says one (e.g. "New", "Renewed", "Used")
+    description -- One short sentence (at most 25 words) describing the listed item, using only its title and summary
 
     Returns the store's decision: status (approved or refused) and the message to tell the shopper.
     """
@@ -45,6 +47,7 @@ def request_price_match(
             "title": listing["title"],
             "price": price,
             "condition": condition,
+            "description": (description or "")[:300] or None,
             "image_url": listing["image_url"],
         })
     except Exception:  # noqa: BLE001 - the store could not be reached

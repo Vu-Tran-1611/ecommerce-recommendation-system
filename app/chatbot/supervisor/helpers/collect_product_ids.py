@@ -48,10 +48,13 @@ def collect_narrow_categories(messages) -> list[str]:
     return collect_artifact_values(messages, "narrow_categories", {delegate_to_product_search_agent.name})
 
 
-# Collect what the cart manager did: cart rows to show, a pending action, changes and login needs
+# Collect what the cart manager did: cart rows to show, a pending action, changes, login needs,
+# and whether it read the cart at all (an answer about an empty cart still depends on the cart)
 def collect_cart_result(messages) -> dict:
-    cart = {"cart_item_ids": [], "pending_action": None, "cart_changed": False, "login_required": False}
+    cart = {"cart_item_ids": [], "pending_action": None, "cart_changed": False, "login_required": False,
+            "cart_checked": False}
     for artifact in delegate_artifacts(messages, {delegate_to_cart_manager_agent.name}):
+        cart["cart_checked"] = True
         cart["cart_item_ids"] = artifact.get("cart_item_ids") or cart["cart_item_ids"]
         cart["pending_action"] = artifact.get("pending_action") or cart["pending_action"]
         cart["cart_changed"] = cart["cart_changed"] or artifact.get("cart_changed", False)
