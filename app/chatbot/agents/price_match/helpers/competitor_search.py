@@ -85,7 +85,8 @@ def search_listings(product_name: str, brand: str | None = None, max_results: in
             "image_url": first_photo(page.get("images") or []) or preview_image(candidate["url"]),
             # Prices on the page, nearest to the top first; the model picks the listing's own price
             "prices_on_page": list(dict.fromkeys(PRICE.findall(text)))[:8],
-            "summary": re.sub(r"\s+", " ", candidate.get("content", ""))[:500],
+            # The full store title first, since the shown title keeps only the name
+            "summary": re.sub(r"\s+", " ", f'{candidate["title"]}. {candidate.get("content", "")}')[:600],
             "text": text,
         }
         # A listing without a price cannot be compared
@@ -102,7 +103,9 @@ def clean_title(title: str) -> str:
     title = re.sub(r"\s*[-|:]\s*[\w.&' ]+\.com\s*$", "", title)
     names = "|".join(re.escape(name) for name in RETAILERS.values())
     title = re.sub(rf"\s*[-|:]\s*({names})\s*$", "", title, flags=re.I)
-    return title.split(" : ")[0].strip() or title
+    title = title.split(" : ")[0].strip() or title
+    # Keep the name before ": " (e.g. "Apple iPad (10th Generation): with A14 chip, ..."); the rest is detail
+    return title.split(": ")[0].strip() or title
 
 
 # Return a listing found earlier in this process, or None
