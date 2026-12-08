@@ -13,6 +13,7 @@ def delegate_to_product_search_agent(request: str) -> tuple[str, dict]:
     Never use it when the user asks to add, buy, remove or change something in the cart, even with a
     vague product (e.g. "can you add hoodie"): that goes to the Cart Manager Agent, which finds the matches.
     Stock or restock questions about a specific product go to the Inventory Agent.
+    Price-match or discount requests ("it is cheaper at Amazon") go to the Price Match Agent.
 
     request -- The user's product request, rewritten as a clear standalone task.
     """

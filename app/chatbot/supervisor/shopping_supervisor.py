@@ -8,6 +8,7 @@ from app.chatbot.chat_context import ChatContext
 from app.chatbot.llm import get_chat_model
 from app.chatbot.supervisor.tools.delegate_to_cart_manager_agent import delegate_to_cart_manager_agent
 from app.chatbot.supervisor.tools.delegate_to_inventory_agent import delegate_to_inventory_agent
+from app.chatbot.supervisor.tools.delegate_to_price_match_agent import delegate_to_price_match_agent
 from app.chatbot.supervisor.tools.delegate_to_product_search_agent import delegate_to_product_search_agent
 from app.chatbot.supervisor.tools.delegate_to_store_policy_agent import delegate_to_store_policy_agent
 
@@ -17,6 +18,7 @@ MAX_DELEGATIONS = 4
 SUB_AGENTS = [
     delegate_to_cart_manager_agent,
     delegate_to_inventory_agent,
+    delegate_to_price_match_agent,
     delegate_to_product_search_agent,
     delegate_to_store_policy_agent,
 ]
@@ -39,6 +41,9 @@ SYSTEM_PROMPT = (
     "'I need' and a quantity (e.g. 'I want 10 Takis, do you still have them in stock?'): send it only to the "
     "inventory agent, not to the cart manager. Use the cart manager only when the user clearly asks to add, put in "
     "the cart, buy or order. Browsing a whole category or type (e.g. 'do you have hoodies?') stays with the product search agent. "
+    "Price-match rule: if the user says a product is cheaper at another store, asks us to match a price, asks for "
+    "a discount on a product or says it is too expensive, send it to the price match agent only (e.g. 'Best Buy "
+    "sells the Galaxy Watch 6 for less, can you match it?'). Never promise or calculate a discount yourself. "
     "If the user asks several things, split them and send each part to its sub-agent. "
     "Send all product requests in one message to the product search agent. "
     "If a request is too vague to act on (e.g. 'I want to search some products'), "

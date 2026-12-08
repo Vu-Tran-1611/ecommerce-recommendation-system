@@ -8,6 +8,7 @@ from app.chatbot.supervisor.shopping_supervisor import build_shopping_supervisor
 from app.chatbot.supervisor.helpers.collect_product_ids import (
     collect_cart_result,
     collect_narrow_categories,
+    collect_price_match,
     collect_product_ids,
     collect_stock_product_ids,
 )
@@ -72,6 +73,10 @@ def chat(request: ChatRequest | None = None, questions: str | None = None):
         # Add what the cart manager did, so Laravel can show cart cards, confirm buttons or a login link
         cart = collect_cart_result(result["messages"])
         response.update({key: value for key, value in cart.items() if value})
+
+        # Add the store's price-match decision, so Laravel can show both items side by side
+        price_match = collect_price_match(result["messages"])
+        response.update({key: value for key, value in price_match.items() if value})
         print("response:", json.dumps(response, indent=2))
 
         return response

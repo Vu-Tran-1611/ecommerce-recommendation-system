@@ -24,6 +24,8 @@ langchain-openai==1.2.2
 langchain-pinecone==0.2.13
 langchain-ollama==1.1.0
 langsmith==0.8.11
+# Competitor price search for the price match agent
+tavily-python==0.8.5
 requests
 # Pinned with the versions tested locally; fastapi 0.165 crashes with opentelemetry-api 1.46
 starlette==1.1.0

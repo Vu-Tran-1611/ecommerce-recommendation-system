@@ -2,12 +2,14 @@ from langchain_core.messages import ToolMessage
 
 from app.chatbot.supervisor.tools.delegate_to_cart_manager_agent import delegate_to_cart_manager_agent
 from app.chatbot.supervisor.tools.delegate_to_inventory_agent import delegate_to_inventory_agent
+from app.chatbot.supervisor.tools.delegate_to_price_match_agent import delegate_to_price_match_agent
 from app.chatbot.supervisor.tools.delegate_to_product_search_agent import delegate_to_product_search_agent
 
 # Delegates whose artifacts can hold product IDs for cards
 PRODUCT_DELEGATES = {
     delegate_to_cart_manager_agent.name,
     delegate_to_inventory_agent.name,
+    delegate_to_price_match_agent.name,
     delegate_to_product_search_agent.name,
 }
 
@@ -55,3 +57,12 @@ def collect_cart_result(messages) -> dict:
         cart["cart_changed"] = cart["cart_changed"] or artifact.get("cart_changed", False)
         cart["login_required"] = cart["login_required"] or artifact.get("login_required", False)
     return cart
+
+
+# Collect the price match the store decided, and whether the shopper must log in to ask
+def collect_price_match(messages) -> dict:
+    result = {"price_match_id": None, "login_required": False}
+    for artifact in delegate_artifacts(messages, {delegate_to_price_match_agent.name}):
+        result["price_match_id"] = artifact.get("price_match_id") or result["price_match_id"]
+        result["login_required"] = result["login_required"] or artifact.get("login_required", False)
+    return result

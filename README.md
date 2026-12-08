@@ -65,6 +65,8 @@ User ─▶ POST /api/chat ─▶ Shopping Supervisor
                             │                           ─▶ Laravel /api/ai/cart (shopper's own token)
                             ├─▶ Inventory Agent      ─▶ check_availability / check_restock
                             │                           ─▶ Laravel /api/ai/products/availability, /api/ai/products/restock
+                            ├─▶ Price Match Agent    ─▶ find_product / request_price_match / search_competitors
+                            │                           ─▶ Tavily (retailer listings), Laravel /api/ai/price-match (store rules)
                             ├─▶ Product Search Agent ─▶ search_products ─▶ Laravel /api/ai/products/search
                             └─▶ Store Policy Agent   ─▶ retrieve_store_policies ─▶ Pinecone (policy PDF)
 ```
@@ -87,6 +89,22 @@ The supervisor also gets the last 10 messages of the conversation (sent by Larav
 
   Answers stock questions about a specific product: is it in stock, how many are left, is a quantity available ("do you have 10 Takis?"), its current price, and when it will be restocked. `check_availability` adds the next delivery by itself when the one matching product is out of stock or short, so the answer says when more arrives. Without a scheduled delivery it says none is scheduled, never a made-up date. A partial name with several matches makes it ask which product. The supervisor sends browsing a category ("do you have hoodies?") to the Product Search Agent instead. The products come back as `stock_product_ids`, and their chat cards show a stock line.
 
+- **Price Match Agent** (based on Jessica's idea from the CMPSC 441 group project; her code is not used)
+
+  Handles "it's cheaper at Amazon", "can you match this price?" and "can I get a discount?". It finds our product (`find_product`), searches the US retailers the store matches with Tavily and reads each listing's price, condition and photo with Tavily extract (`search_competitors`), picks the same model (new if possible), and sends that evidence to Laravel (`request_price_match`). **The agent never decides or calculates a discount**: Laravel's rules (`config/price_match.php`) do, e.g. a gap of at most 15%, new items only, accepted retailers only, once per product per 30 days. An approved price is saved to the shopper's account and applies automatically in the cart for 24 hours and one order. The price the agent sends must appear on the listing it found, so it cannot make one up. The answer gives the store's reason, and Laravel shows our item and the retailer's item side by side (no link to the retailer). Guests are asked to log in.
+
+```
+Price Match Agent
+ ├─ find_product ─────────┬─ several matches → ask which one
+ │                        ├─ out of stock / not found → answer
+ │                        └─ one product → next step
+ ├─ search_competitors ───┬─ no listing with a price → answer
+ │                        └─ listings → pick the same model
+ └─ request_price_match (Laravel decides)
+          ├─ approved → saved price + side-by-side cards + Add to cart / Go to cart
+          └─ refused (gap too big, used, not a matched retailer, already matched...) → reason
+```
+
 - **Store Policy Agent (Agentic RAG)**
 
   Answers policy questions from e-commerce policy documents stored in Pinecone, including shipping, returns, warranty, payment, FAQ, customer support, privacy policy, terms, and about-us. Answers come only from the retrieved context, which lowers the risk of hallucination.
@@ -107,6 +125,7 @@ app/chatbot/
 │   └── tools/                      # One delegate tool per sub-agent: run it, format for the supervisor
 │       ├── delegate_to_cart_manager_agent.py
 │       ├── delegate_to_inventory_agent.py
+│       ├── delegate_to_price_match_agent.py
 │       ├── delegate_to_product_search_agent.py
 │       └── delegate_to_store_policy_agent.py
 └── agents/                         # One folder per agent
@@ -130,6 +149,15 @@ app/chatbot/
     │   └── tools/
     │       ├── check_availability.py   # Stock, price, quantity check (+ restock when short)
     │       └── check_restock.py        # Next delivery date and quantity
+    ├── price_match/
+    │   ├── price_match_agent.py        # Price-match steps prompt, tool call limits (one store request)
+    │   ├── run_price_match_agent.py    # Invokes the agent with the token, collects the store's decision
+    │   ├── helpers/
+    │   │   └── competitor_search.py    # Tavily search + extract: listing price text, condition, photo
+    │   └── tools/
+    │       ├── find_product.py         # Our product and price
+    │       ├── request_price_match.py  # Sends the evidence to Laravel, which decides
+    │       └── search_competitors.py   # Listings at the retailers the store matches
     ├── product_search/
     │   ├── product_search_agent.py     # Returns a message + product IDs (structured output)
     │   ├── run_product_search_agent.py # Invokes the agent, then checks its narrowing
@@ -278,7 +306,8 @@ All endpoints are prefixed with `/api`.
   - `stock_product_ids`: products whose cards show a stock line. Only present when the Inventory Agent answered.
   - `pending_action`: a cart change waiting for the shopper, e.g. `{"type": "add", "product_id": 257, "quantity": 1, "variants": {}, "summary": "add 1 x Apple MacBook Air M2 Laptop"}` or `{"type": "remove", "items": [{"cart_item_id": 11, "quantity": null}], "summary": "..."}`.
   - `cart_changed`: true when the cart changed, so the website updates its cart count.
-  - `login_required`: true when a guest asked for a cart task.
+  - `login_required`: true when a guest asked for a cart task or a price match.
+  - `price_match_id`: the store's saved price-match decision; Laravel shows our item and the retailer's side by side. Only present when the Price Match Agent asked the store.
 
 ---
 
@@ -315,7 +344,10 @@ PINECONE_INDEX_NAME=your_pinecone_index_name
 LARAVEL_API_URL=http://your-laravel-app-url
 AI_SERVICE_KEY=same_value_as_laravel_AI_SERVICE_KEY
 LANGCHAIN_API_KEY=your_langsmith_api_key
+TAVILY_API_KEY=your_tavily_api_key
 ```
+
+`TAVILY_API_KEY` lets the Price Match Agent search other retailers.
 
 `AI_SERVICE_KEY` must match `AI_SERVICE_KEY` in the Laravel `.env`. With it, Laravel's AI API allows 600 requests per minute (`AI_SERVICE_RATE_LIMIT`) for this service. Without it, the service shares the public limit of 60 per minute.
 
